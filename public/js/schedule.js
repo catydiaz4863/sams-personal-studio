@@ -152,9 +152,9 @@
     // An upcoming schedule has no "today" and no dates on the day buttons.
     var upcoming = wantNext && !!data.isUpcoming;
     var today = upcoming ? "" : S.todayKey();
-    var days = S.DAYS.filter(function (d) {
-      return closedDays.indexOf(d.key) !== -1 || classes.some(function (c) { return c.day === d.key; });
-    });
+    // Mon–Sat always show (an empty day reads "Closed"); Sunday only if it has classes.
+    function hasClasses(key) { return classes.some(function (c) { return c.day === key; }); }
+    var days = S.DAYS.filter(function (d) { return d.key !== "sun" || hasClasses("sun"); });
 
     // ---- filters: only show categories that are actually on the schedule ----
     var cats = S.CATEGORIES.filter(function (cat) {
@@ -183,8 +183,8 @@
       var h = el("h2", null, [el("span", { text: d.long })]);
       if (isToday) h.appendChild(el("span", { class: "today-tag", text: "Today" }));
       var ul = el("ul");
-      if (closedDays.indexOf(d.key) !== -1 && !classes.some(function (c) { return c.day === d.key; })) {
-        ul.appendChild(el("li", { class: "closed-row", text: "Closed this month" }));
+      if (!hasClasses(d.key)) {
+        ul.appendChild(el("li", { class: "closed-row", text: closedDays.indexOf(d.key) !== -1 ? "Closed this month" : "Closed" }));
       }
       var lastPeriod = null;
       S.sortClasses(classes.filter(function (c) { return c.day === d.key; })).forEach(function (c) {
@@ -309,16 +309,20 @@
     var colgroup = el("colgroup", null, [el("col", { class: "time" })]);
     var headRow = el("tr", null, [el("th", { scope: "col", text: "Time" })]);
     days.forEach(function (d) {
-      colgroup.appendChild(el("col", { class: closedDays.indexOf(d.key) !== -1 ? "is-closed" : "" }));
+      colgroup.appendChild(el("col", { class: hasClasses(d.key) ? "" : "is-closed" }));
       headRow.appendChild(el("th", { scope: "col", class: d.key === today ? "is-today" : "", text: d.short }));
     });
     var tbody = el("tbody");
-    times.forEach(function (t) {
-      var tr = el("tr", { "data-row": "" }, [el("th", { scope: "row", text: S.formatTime(t) })]);
-      days.forEach(function (d) {
-        var td = el("td");
+    times.forEach(function (t, row) {
+      var tr = el("tr", { "data-row": "" }, [el("th", { scope: "row", text: S.formatTime(t), "data-col": "-1" })]);
+      days.forEach(function (d, ci) {
+        // A day with no classes is one tall "Closed" cell down the whole column.
+        if (!hasClasses(d.key)) {
+          if (row === 0) tr.appendChild(el("td", { class: "closed-cell", rowspan: String(times.length), "data-col": String(ci) }, [el("span", { text: "Closed" })]));
+          return;
+        }
+        var td = el("td", { "data-col": String(ci) });
         var here = classes.filter(function (c) { return c.day === d.key && c.time === t; });
-        if (!here.length && closedDays.indexOf(d.key) !== -1) { td.className = "closed-cell"; td.textContent = "Closed"; }
         here.forEach(function (c) {
           var sub = [el("span", { class: "slot-days", text: c.pkg.days.length > 1 ? dayNames(c.pkg.days) : "Once a week" })];
           if (c.pkg.custom || c.pkg.onSale) sub.push(el("span", { class: "slot-special", text: priceText(c.pkg) }));
@@ -344,10 +348,23 @@
       head.classList.toggle("is-hidden", !any);
     });
     listEl.querySelectorAll(".day-card").forEach(function (card) {
+      if (card.querySelector(".closed-row")) return; // closed days always show
       card.classList.toggle("is-hidden", !card.querySelector("[data-item]:not(.is-hidden)"));
     });
-    gridEl.querySelectorAll("[data-row]").forEach(function (row) {
+    var rows = Array.prototype.slice.call(gridEl.querySelectorAll("[data-row]"));
+    rows.forEach(function (row) {
       row.classList.toggle("is-hidden", !row.querySelector("[data-item]:not(.is-hidden)"));
     });
+    // Keep each tall "Closed" cell in the first visible row, spanning the visible rows.
+    var shown = rows.filter(function (r) { return !r.classList.contains("is-hidden"); });
+    if (shown.length) {
+      gridEl.querySelectorAll("td.closed-cell").forEach(function (cell) {
+        cell.setAttribute("rowspan", String(shown.length));
+        var row = shown[0], col = Number(cell.getAttribute("data-col"));
+        if (cell.parentNode === row) return;
+        var before = Array.prototype.filter.call(row.children, function (c) { return Number(c.getAttribute("data-col")) > col; })[0];
+        row.insertBefore(cell, before || null);
+      });
+    }
   }
 })();
