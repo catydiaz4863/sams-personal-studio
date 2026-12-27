@@ -1,3 +1,9 @@
+# /admin is kept out of search by its "noindex" header and tag. Search engines
+# must be able to open it to see that, so it is not blocked here.
+# /api/schedule is open so they see the live schedule and events, not the
+# starter file. The API answers with "noindex" too.
 User-agent: *
-Disallow: /admin
+Allow: /api/schedule
 Disallow: /api/
+
+Sitemap: https://samspersonalstudio.com/sitemap.xml
