@@ -86,9 +86,40 @@ npm run dev                      # http://localhost:8788  (edit page: /admin)
    - `ADMIN_PASSWORD`: the owner's password (long, not reused anywhere).
    - `SESSION_SECRET`: a random string of 32+ characters (`openssl rand -base64 48`).
 5. Every push to `main` redeploys automatically.
-6. Optional: point the domain at it under **Settings → Domains & Routes**.
+6. Point the domain at it: see **Domain** below.
 
 Changing `ADMIN_PASSWORD` logs out every existing session.
+
+## Domain
+
+The main address is `samspersonalstudio.com`; `www` redirects to it.
+
+The domain is connected by the `routes` lines in `wrangler.toml`, which are
+commented out until the switch from Webador. **With those lines on, merging to
+`main` moves the live domain**: the automatic deploy replaces the existing `A`
+and `CNAME` web records for both names without asking.
+
+Before turning them on:
+
+- The domain is **Active** in Cloudflare and the transfer to Cloudflare is finished.
+- The DNS records are exported (**DNS → Records → Import and Export**). The
+  switch overwrites the old web records, and the export is how to put them back.
+- The site works at its `workers.dev` address, including `/admin` and the contact form.
+
+After the switch:
+
+- Add the `www` redirect: **Rules → Redirect Rules**, template "Redirect from WWW
+  to root" (301, keep the query string). It is a rule and not code so that pages
+  are still served as free static files, without running the Worker.
+- Turn on **SSL/TLS → Edge Certificates → Always Use HTTPS**.
+
+Never delete the email records (`MX`, the `v=spf1` TXT, the `_domainkey` TXT,
+and `_dmarc` if there is one): `info@` forwarding and the contact form use them.
+
+To undo: remove both names under the Worker's **Settings → Domains & Routes**,
+put the old web records back from the export, turn off the redirect rule, and
+comment the `routes` lines out again. Commenting them out alone does not
+disconnect the domain, and leaving them on reconnects it at the next deploy.
 
 ## Placeholders still to fill in
 

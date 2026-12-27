@@ -2,6 +2,21 @@ name = "sams-personal-studio"
 main = "src/worker.js"
 compatibility_date = "2025-01-01"
 
+# Keep the sams-personal-studio...workers.dev address working. (Wrangler turns
+# it off by default once a domain is listed below.) It's the test address, and
+# the way to reach the site if the domain has to be moved back.
+workers_dev = true
+
+# THE DOMAIN SWITCH. Turned off until Catalina says go.
+# Once these lines are on, the next deploy moves the live domain to this Worker.
+# Workers Builds doesn't ask first: it replaces the existing web records (the
+# Webador ones) for these two names. Read "Domain" in README.md before turning on.
+# www is sent to the main address by a Redirect Rule in Cloudflare, not by code.
+# routes = [
+#   { pattern = "samspersonalstudio.com", custom_domain = true },
+#   { pattern = "www.samspersonalstudio.com", custom_domain = true },
+# ]
+
 # The website files (pages, CSS, images). Cloudflare serves these directly;
 # only /api/* requests run the code in src/.
 [assets]
