@@ -136,7 +136,7 @@
 
     if (data.month) {
       monthEl.textContent = data.month;
-      document.title = data.month + " schedule · Sam's Personal Studio";
+      document.title = data.month + " dance classes in McAllen, TX · Sam's Personal Studio";
     }
     if (data.note) noteEl.textContent = data.note;
     if (data.updatedAt) {
