@@ -13,3 +13,10 @@ binding = "ASSETS"
 [[kv_namespaces]]
 binding = "SCHEDULE_KV"
 id = "33d4ed3dcee6492eaa778f4d72f3f1a7"
+
+# Contact form: emails each message to the studio through Cloudflare Email
+# Routing. The address must be verified under Email Routing -> Destination
+# addresses. Messages are also saved in KV and shown on /admin.
+[[send_email]]
+name = "SEND_EMAIL"
+destination_address = "samspersonalstudio@gmail.com"
