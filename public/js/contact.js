@@ -1,5 +1,7 @@
 // Contact form (homepage + Contact page). Sends to /api/contact.
 (function () {
+  var FAILED = "That didn't send. Please try again, or text us at (956) 533-8273.";
+
   document.querySelectorAll("[data-contact-form]").forEach(function (form) {
     var msg = form.querySelector(".cf-msg");
     var btn = form.querySelector("button[type=submit]");
@@ -34,13 +36,14 @@
       })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, body: b }; }); })
         .then(function (res) {
-          if (!res.ok) throw new Error(res.body.error || "");
+          if (!res.ok) {
+            say(res.body.error || FAILED, "error");
+            return;
+          }
           form.reset();
           say("Thanks, " + data.name.split(" ")[0] + "! Your message was sent. Sam will get back to you soon.", "ok");
         })
-        .catch(function (err) {
-          say((err.message || "That didn't send.") + " You can also text (956) 533-8273.", "error");
-        })
+        .catch(function () { say(FAILED, "error"); }) // no connection
         .then(function () {
           btn.disabled = false;
           btn.textContent = "Send message";
