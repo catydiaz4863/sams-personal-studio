@@ -114,6 +114,14 @@
       var v = prices[node.getAttribute("data-price")];
       if (v != null) node.textContent = "$" + v;
     });
+    // Keep the price range search engines read in step with Sam's prices.
+    var info = document.getElementById("studio-info");
+    if (info) {
+      var ld = JSON.parse(info.textContent);
+      var low = Math.min(prices.once, prices.twice), high = Math.max(prices.once, prices.twice);
+      ld["@graph"][0].priceRange = "$" + low + (high > low ? "–$" + high : "") + " per month";
+      info.textContent = JSON.stringify(ld);
+    }
   }
 
   // ---- events ----

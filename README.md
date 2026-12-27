@@ -51,6 +51,18 @@ Pages are served at short addresses: `/schedule`, `/classes`, `/events`, `/about
 - Every save keeps the previous version under the KV key `schedule:previous`.
 - `public/data/schedule.json` is the starter schedule, used until the first save.
 
+## Search and link previews
+
+- Each page's `<head>` has its canonical address (`https://samspersonalstudio.com/...`)
+  and link preview tags. If you change a page's title or description, change its
+  `og:title` / `og:description` too. The preview picture is `public/img/share.jpg`.
+- New public page: add it to `public/sitemap.xml`.
+- Studio details for Google are in the `studio-info` block in `index.html`;
+  `site.js` keeps the price range current. `events.js` adds upcoming events
+  on `/events`, from the same data the page shows.
+- `robots.txt` leaves `/api/schedule` readable on purpose: without it, Google
+  would see the starter schedule instead of the live one.
+
 ## Cost
 
 | | |

@@ -111,5 +111,6 @@ export function json(data, init = {}) {
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json; charset=utf-8");
   headers.set("Cache-Control", "no-store");
+  headers.set("X-Robots-Tag", "noindex"); // readable by search engines, never a result
   return new Response(JSON.stringify(data), { ...init, headers });
 }

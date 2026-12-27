@@ -38,6 +38,38 @@
     ]);
   }
 
+  // ---- event details for search engines (schema.org), from the same live data ----
+  var SITE = "https://samspersonalstudio.com";
+  // "2026-12-05" + "18:00" -> "2026-12-05T18:00:00-06:00" (McAllen time)
+  function startDate(e) {
+    if (!e.time) return e.date;
+    var name = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", timeZoneName: "short" })
+      .formatToParts(new Date(e.date + "T18:00:00Z"))
+      .filter(function (p) { return p.type === "timeZoneName"; })[0].value;
+    return e.date + "T" + e.time + ":00" + (name === "CDT" ? "-05:00" : "-06:00");
+  }
+  function eventInfo(e) {
+    var info = {
+      "@type": "Event",
+      name: e.title,
+      startDate: startDate(e),
+      url: SITE + "/events",
+      image: SITE + (e.image || "/img/share.jpg"),
+      location: {
+        "@type": "Place",
+        name: "Sam's Personal Studio",
+        address: {
+          "@type": "PostalAddress", streetAddress: "4307 N 10th St Ste E", addressLocality: "McAllen",
+          addressRegion: "TX", postalCode: "78504", addressCountry: "US"
+        }
+      },
+      organizer: { "@type": "SportsActivityLocation", "@id": SITE + "/#studio", name: "Sam's Personal Studio", url: SITE + "/" }
+    };
+    if (e.description) info.description = e.description;
+    if (e.price != null) info.offers = { "@type": "Offer", price: e.price, priceCurrency: "USD", url: SITE + "/events" };
+    return info;
+  }
+
   S.loadSchedule().then(function (data) {
     var events = S.upcomingEvents(data);
 
@@ -56,6 +88,10 @@
         ]));
       } else {
         events.forEach(function (e) { list.appendChild(card(e)); });
+        document.head.appendChild(el("script", {
+          type: "application/ld+json",
+          text: JSON.stringify({ "@context": "https://schema.org", "@graph": events.map(eventInfo) })
+        }));
       }
     }
 
