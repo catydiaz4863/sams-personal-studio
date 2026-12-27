@@ -1746,7 +1746,7 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
   .slot { flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 2px; }
   .slot-days { font-size: 0.75rem; font-weight: 600; color: var(--ink-soft); }
   .slot-special { font-size: 0.75rem; font-weight: 800; color: var(--pink-ink); }
-  .week-grid td.closed-cell { background: #efe8e1; color: var(--ink-soft); font: 700 0.8rem var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; }
+  .week-grid td.closed-cell { background: #efe8e1; color: var(--ink-soft); font: 700 0.8rem var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; text-align: center; vertical-align: middle; }
 }
 .slot-entry .slot-price { display: block; }
 @media all {
