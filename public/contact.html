@@ -66,6 +66,32 @@
     </div>
   </div>
 </section>
+<section class="section section-contact" id="message" aria-labelledby="contact-h">
+  <div class="wrap contact-wrap">
+    <div class="contact-intro">
+      <span class="eyebrow">Send a message</span>
+      <h2 id="contact-h">Rather type it out?</h2>
+      <p>Type it here and Sam will get back to you. To sign up for a class, texting is fastest: <a href="sms:+19565338273?&amp;body=Hi%21%20I%27d%20like%20to%20book%20a%20class%20at%20Sam%27s%20Personal%20Studio.">(956) 533-8273</a>.</p>
+    </div>
+    <form class="contact-form" data-contact-form novalidate>
+      <fieldset class="cf-topics">
+        <legend>What's it about? <span class="opt">(optional)</span></legend>
+        <label><input type="radio" name="topic" value="Classes"><span>Classes</span></label>
+        <label><input type="radio" name="topic" value="Party or private event"><span>Party or private event</span></label>
+        <label><input type="radio" name="topic" value="Events &amp; workshops"><span>Events &amp; workshops</span></label>
+        <label><input type="radio" name="topic" value="Something else"><span>Something else</span></label>
+      </fieldset>
+      <div class="cf-row">
+        <label>Your name<input name="name" type="text" maxlength="80" autocomplete="name" required></label>
+        <label>Phone or email<input name="reply" type="text" maxlength="120" autocomplete="email" inputmode="email" required></label>
+      </div>
+      <label>Your message<textarea name="message" rows="4" maxlength="3000" required placeholder="Ask anything: classes, prices, party rentals…"></textarea></label>
+      <label class="cf-hp" aria-hidden="true">Leave this empty<input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+      <button class="btn btn-pink" type="submit">Send message</button>
+      <p class="cf-msg" role="status"></p>
+    </form>
+  </div>
+</section>
 </main>
 
 <footer class="site-footer">
@@ -106,6 +132,7 @@
 </nav>
 
 <script src="/js/site.js" defer></script>
+<script src="/js/contact.js" defer></script>
 <script>document.getElementById('year').textContent=new Date().getFullYear();</script>
 </body>
 </html>

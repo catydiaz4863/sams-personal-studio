@@ -98,6 +98,49 @@
       editorView.hidden = false;
       logoutBtn.hidden = false;
     });
+    loadMessages();
+  }
+
+  // ---- messages from the website's contact form ----
+  var msgList = document.getElementById("msg-list");
+  document.getElementById("msg-refresh").addEventListener("click", loadMessages);
+  function loadMessages() {
+    fetch("/api/contact", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (d) { renderMessages(d.messages || []); })
+      .catch(function () {
+        msgList.textContent = "";
+        msgList.appendChild(el("p", { class: "ed-empty", text: "Couldn't load messages. Tap Refresh to try again." }));
+      });
+  }
+  function renderMessages(list) {
+    msgList.textContent = "";
+    if (!list.length) {
+      msgList.appendChild(el("p", { class: "ed-empty", text: "No messages yet." }));
+      return;
+    }
+    var group = el("div", { class: "ed-group" });
+    list.forEach(function (m) {
+      var when = new Date(m.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+      var digits = m.reply.replace(/[^\d+]/g, "");
+      var isEmail = m.reply.indexOf("@") !== -1;
+      var link = isEmail ? el("a", { href: "mailto:" + m.reply, text: m.reply })
+        : digits.length >= 10 ? el("a", { href: "sms:" + digits, text: m.reply + " (text)" })
+        : el("span", { text: m.reply });
+      var del = el("button", { type: "button", class: "msg-del", text: "Delete" });
+      del.addEventListener("click", function () {
+        if (!confirm("Delete this message from " + m.name + "?")) return;
+        fetch("/api/contact?id=" + encodeURIComponent(m.id), { method: "DELETE" }).then(loadMessages);
+      });
+      group.appendChild(el("div", { class: "msg-item" }, [
+        el("div", { class: "msg-head" }, [el("span", { class: "msg-name", text: m.name }), el("span", { class: "msg-when", text: when })]),
+        m.topic ? el("span", { class: "msg-topic", text: m.topic }) : null,
+        el("span", { class: "msg-reply" }, [link]),
+        el("p", { class: "msg-body", text: m.message }),
+        del
+      ]));
+    });
+    msgList.appendChild(group);
   }
 
   // "06:00" ... "22:00" every 15 minutes
