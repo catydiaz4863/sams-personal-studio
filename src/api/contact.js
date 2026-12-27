@@ -13,6 +13,7 @@ const TO = "samspersonalstudio@gmail.com";       // must match wrangler.toml
 const FROM = "website@samspersonalstudio.com";   // any address on the domain
 const TOPICS = ["Classes", "Party or private event", "Events & workshops", "Something else"];
 const KEEP_SECONDS = 60 * 60 * 24 * 180;         // saved messages last ~6 months
+const MAX_LISTED = 200;                           // newest messages shown on /admin
 const MAX_PER_HOUR = 5;                           // per visitor (IP address)
 
 function clean(v, max) {
@@ -63,8 +64,14 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestGet({ request, env }) {
   if (!(await isLoggedIn(request, env))) return json({ error: "Not logged in" }, { status: 401 });
-  const list = await env.SCHEDULE_KV.list({ prefix: "msg:", limit: 200 });
-  const items = await Promise.all(list.keys.map(async (k) => {
+  // KV lists oldest first, so read every page of names and keep the newest ones.
+  let keys = [], cursor;
+  do {
+    const page = await env.SCHEDULE_KV.list({ prefix: "msg:", cursor });
+    keys = keys.concat(page.keys).slice(-MAX_LISTED);
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  const items = await Promise.all(keys.map(async (k) => {
     const v = await env.SCHEDULE_KV.get(k.name, "json");
     return v ? Object.assign({ id: k.name.slice(4) }, v) : null;
   }));
