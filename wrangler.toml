@@ -20,3 +20,8 @@ id = "33d4ed3dcee6492eaa778f4d72f3f1a7"
 [[send_email]]
 name = "SEND_EMAIL"
 destination_address = "samspersonalstudio@gmail.com"
+
+# Test copies of the site that Cloudflare builds for each pull request.
+# Empty on purpose: without the storage and email settings above, a test copy
+# can't read or change the live schedule and messages, or email the studio.
+[previews]
