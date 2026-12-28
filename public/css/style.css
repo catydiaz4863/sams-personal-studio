@@ -1893,3 +1893,11 @@ body:not(.view-grid) .grid-hint { display: none !important; }
 #time-chips .chip:last-child { grid-column: span 2; }
 .admin .more-opts label.sheet-label { margin: 16px 0 8px; }
 @media (max-width: 350px) { .ed-tabs button { padding: 0 1px; font-size: 0.82rem; } }
+.msg-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px; padding: 0 5px; border-radius: 10px; background: var(--pink-ink); color: #fff; font-size: 0.76rem; }
+.msg-count[hidden] { display: none; }
+.msg-new { margin-left: 8px; padding: 2px 7px; border-radius: 6px; background: var(--pink-tint); color: var(--pink-ink); font-size: 0.78rem; }
+.msg-reply { color: var(--ink-soft); overflow-wrap: anywhere; }
+.msg-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.msg-actions .msg-del { min-height: 44px; padding: 0 4px; margin-left: auto; }
+@media (max-width: 400px) { .ed-tabs button { padding: 0 1px; font-size: 0.88rem; } }
+@media (max-width: 350px) { .ed-tabs button { font-size: 0.76rem; } .msg-count { margin-left: 2px; min-width: 17px; height: 17px; padding: 0 3px; } }

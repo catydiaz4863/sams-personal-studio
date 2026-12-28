@@ -118,8 +118,25 @@
         msgList.appendChild(el("p", { class: "ed-empty", text: "Couldn't load messages. Tap Refresh to try again." }));
       });
   }
+  // "New" = arrived since the Messages tab was last opened on this phone or computer.
+  var SEEN = "sps-messages-seen";
+  var seenAt = "", latestAt = "";
+  try { seenAt = localStorage.getItem(SEEN) || ""; } catch (e) { /* private mode: all show as new */ }
+  function markSeen() {
+    if (latestAt) try { localStorage.setItem(SEEN, latestAt); } catch (e) { /* private mode */ }
+    $("msg-count").hidden = true;
+  }
+  function messagesOpen() { return !$("panel-messages").hidden && !editorView.hidden; }
+
   function renderMessages(list) {
     msgList.textContent = "";
+    latestAt = list.length ? list[0].at : "";
+    var fresh = list.filter(function (m) { return m.at > seenAt; }).length;
+    var count = $("msg-count");
+    count.textContent = fresh;
+    count.setAttribute("aria-label", fresh + " new");
+    count.hidden = !fresh;
+    if (messagesOpen()) markSeen();
     if (!list.length) {
       msgList.appendChild(el("p", { class: "ed-empty", text: "No messages yet." }));
       return;
@@ -128,25 +145,34 @@
     list.forEach(function (m) {
       var when = new Date(m.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
       var digits = m.reply.replace(/[^\d+]/g, "");
+      var first = m.name.split(" ")[0];
       var isEmail = m.reply.indexOf("@") !== -1;
-      var link = isEmail ? el("a", { href: "mailto:" + m.reply, text: m.reply })
-        : digits.length >= 10 ? el("a", { href: "sms:" + digits, text: m.reply + " (text)" })
-        : el("span", { text: m.reply });
+      var hello = "Hi " + first + ", this is Sam from Sam's Personal Studio. ";
+      var answer = isEmail ? el("a", { class: "btn btn-small", text: "Email " + first,
+          href: "mailto:" + encodeURIComponent(m.reply).replace(/%40/g, "@") + "?subject=" + encodeURIComponent("Your message to Sam's Personal Studio") + "&body=" + encodeURIComponent(hello) })
+        : digits.length >= 10 ? el("a", { class: "btn btn-small", text: "Text " + first, href: "sms:" + digits + "?&body=" + encodeURIComponent(hello) })
+        : null;
       var del = el("button", { type: "button", class: "msg-del", text: "Delete" });
       del.addEventListener("click", function () {
         if (!confirm("Delete this message from " + m.name + "?")) return;
         fetch("/api/contact?id=" + encodeURIComponent(m.id), { method: "DELETE" }).then(loadMessages);
       });
       group.appendChild(el("div", { class: "msg-item" }, [
-        el("div", { class: "msg-head" }, [el("span", { class: "msg-name", text: m.name }), el("span", { class: "msg-when", text: when })]),
+        el("div", { class: "msg-head" }, [
+          el("span", { class: "msg-name" }, [document.createTextNode(m.name), m.at > seenAt ? el("span", { class: "msg-new", text: "New" }) : null]),
+          el("span", { class: "msg-when", text: when })]),
         m.topic ? el("span", { class: "msg-topic", text: m.topic }) : null,
-        el("span", { class: "msg-reply" }, [link]),
         el("p", { class: "msg-body", text: m.message }),
-        del
+        el("span", { class: "msg-reply", text: m.reply }),
+        el("div", { class: "msg-actions" }, [answer, del])
       ]));
     });
     msgList.appendChild(group);
   }
+  // Check again when Sam comes back to the page.
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && !editorView.hidden) loadMessages();
+  });
 
   // "06:00" ... "22:00" every 15 minutes
   var TIME_OPTIONS = [];
@@ -647,6 +673,7 @@
       b.setAttribute("aria-selected", String(on));
       $("panel-" + b.getAttribute("data-tab")).hidden = !on;
     });
+    if (k === "messages") markSeen();
     window.scrollTo(0, 0);
   }
   $("ed-tabs").addEventListener("click", function (e) {
