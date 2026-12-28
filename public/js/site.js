@@ -98,25 +98,35 @@
   }
 
   // ---- prices (Sam edits these on the edit page) ----
-  var DEFAULT_PRICES = { twice: 100, once: 70, registration: 30, intro: 30 };
+  var DEFAULT_PRICES = { twice: 100, once: 70, registration: 30, intro: 30, dropin: 20 };
   function pricesOf(data) {
     var p = (data && data.prices) || {};
     return {
       twice: p.twice != null ? p.twice : DEFAULT_PRICES.twice,
       once: p.once != null ? p.once : DEFAULT_PRICES.once,
       registration: p.registration != null ? p.registration : DEFAULT_PRICES.registration,
-      intro: p.intro != null ? p.intro : DEFAULT_PRICES.intro
+      intro: p.intro != null ? p.intro : DEFAULT_PRICES.intro,
+      dropin: p.dropin != null ? p.dropin : DEFAULT_PRICES.dropin,
+      extras: p.extras || []
     };
+  }
+  var UNIT_TEXT = { "class": "per class", month: "per month", once: "one time" };
+  // "Pole Level 1 & 2" and "pole level 1&2" are the same class.
+  function nameKey(name) { return String(name || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  // Did Sam turn this class off on the edit page?
+  function isOff(data, name) {
+    return ((data && data.off) || []).some(function (x) { return nameKey(x) === nameKey(name); });
   }
   // The newest schedule people can see: the coming one once it's out, else this month's.
   function newestClasses(data) {
     return (data && ((data.next && data.next.classes) || data.classes)) || [];
   }
-  // What a drop-in costs on the newest schedule (Sam sets it on the class itself).
+  // The drop-in price from the edit page. Schedules saved before that box existed
+  // have it on the drop-in class itself.
   function dropInPrice(data) {
-    var p = packagesOf(newestClasses(data), data).list.filter(function (x) { return x.dropIn; })[0];
-    if (!p) return DROPIN_PRICE;
-    return p.onSale ? p.sale.price : p.monthly;
+    if (data && data.prices && data.prices.dropin != null) return data.prices.dropin;
+    var p = packagesOf(newestClasses(data), data).list.filter(function (x) { return isDropIn(x.name); })[0];
+    return p ? (p.onSale ? p.sale.price : p.monthly) : DEFAULT_PRICES.dropin;
   }
   // Fill every <span data-price="twice|once|registration|intro|dropin"> on the page.
   function applyPrices(data) {
@@ -125,6 +135,14 @@
     document.querySelectorAll("[data-price]").forEach(function (node) {
       var v = prices[node.getAttribute("data-price")];
       if (v != null) node.textContent = "$" + v;
+    });
+    // Any other prices Sam added
+    document.querySelectorAll("[data-price-extras]").forEach(function (ul) {
+      ul.textContent = "";
+      ul.hidden = !prices.extras.length;
+      prices.extras.forEach(function (x) {
+        ul.appendChild(el("li", null, [el("span", { text: x.name }), el("strong", { text: "$" + x.price }), el("small", { text: UNIT_TEXT[x.unit] })]));
+      });
     });
     // Keep the price range search engines read in step with Sam's prices.
     var info = document.getElementById("studio-info");
@@ -194,7 +212,6 @@
     return !!(sale && (!sale.until || sale.until >= localDateKey()));
   }
   // Drop-ins are paid per class, not per month.
-  var DROPIN_PRICE = 20;
   function isDropIn(name) { return /drop.?in/i.test(name || ""); }
   function packagesOf(classes, data) {
     var prices = pricesOf(data);
@@ -203,33 +220,47 @@
     (classes || []).forEach(function (c) {
       var key = c.pkg ? "p:" + c.pkg : c.name + "|" + c.time;
       if (!map[key]) {
-        map[key] = { key: key, name: c.name, time: c.time, len: c.len || 60, price: c.price, sale: c.sale, days: [], cat: categoryOf(c.name) };
+        map[key] = { key: key, name: c.name, time: c.time, len: c.len || 60, price: c.price, per: c.per, sale: c.sale, days: [], cat: categoryOf(c.name) };
         list.push(map[key]);
       }
       if (map[key].days.indexOf(c.day) === -1) map[key].days.push(c.day);
     });
     list.forEach(function (p) {
-      p.dropIn = isDropIn(p.name);
-      if (p.dropIn && p.price == null) {
-        // The price may have been typed in the "Sale" box: it's the normal price, not a sale.
-        p.price = p.sale ? p.sale.price : DROPIN_PRICE;
-        p.sale = null;
+      // Schedules saved before "per" existed: a drop-in is known by its name, and
+      // a price typed in its "Sale" box is the normal price, not a sale.
+      if (!p.per) {
+        p.per = isDropIn(p.name) ? "class" : "month";
+        if (p.per === "class" && p.price == null && p.sale) { p.price = p.sale.price; p.sale = null; }
       }
       p.days.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
-      p.standard = p.days.length >= 2 ? prices.twice : prices.once;
+      p.standard = p.per === "class" ? prices.dropin : p.days.length >= 2 ? prices.twice : prices.once;
       p.monthly = p.price != null ? p.price : p.standard;
-      p.custom = p.price != null || (p.len && p.len !== 60);
+      p.custom = p.per === "class" || p.price != null || (p.len && p.len !== 60);
       p.onSale = saleActive(p.sale);
       p.end = addMinutes(p.time, p.len || 60);
     });
     return { list: list, byClass: function (c) { return map[c.pkg ? "p:" + c.pkg : c.name + "|" + c.time]; } };
   }
 
+  // "$100/mo", "$20 per class" or "$50/mo (was $100) · Black Friday"
+  function priceText(p) {
+    var unit = p.per === "class" ? " per class" : "/mo";
+    var t = p.onSale ? "$" + p.sale.price + unit + " (was $" + p.monthly + ")" : "$" + p.monthly + unit;
+    var len = lengthText(p.len);
+    if (len) t += " · " + len;
+    if (p.onSale && p.sale.label) t += " · " + p.sale.label;
+    return t;
+  }
+
   window.SPS = {
+    priceText: priceText,
+    isOff: isOff,
+    UNIT_TEXT: UNIT_TEXT,
     packagesOf: packagesOf,
     newestClasses: newestClasses,
     isDropIn: isDropIn,
-    DROPIN_PRICE: DROPIN_PRICE,
+    dropInPrice: dropInPrice,
+    nameKey: nameKey,
     lengthText: lengthText,
     saleActive: saleActive,
     addMinutes: addMinutes,

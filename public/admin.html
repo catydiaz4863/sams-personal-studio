@@ -33,9 +33,18 @@
 
   <!-- editor -->
   <section id="editor-view" hidden>
+    <div class="ed-tabs" id="ed-tabs" role="tablist" aria-label="What do you want to change?">
+      <button type="button" role="tab" id="tab-schedule" data-tab="schedule" aria-controls="panel-schedule" aria-selected="true">Schedule</button>
+      <button type="button" role="tab" id="tab-prices" data-tab="prices" aria-controls="panel-prices" aria-selected="false">Prices</button>
+      <button type="button" role="tab" id="tab-classes" data-tab="classes" aria-controls="panel-classes" aria-selected="false">Classes</button>
+      <button type="button" role="tab" id="tab-events" data-tab="events" aria-controls="panel-events" aria-selected="false">Events</button>
+      <button type="button" role="tab" id="tab-messages" data-tab="messages" aria-controls="panel-messages" aria-selected="false">Messages</button>
+    </div>
+
+    <section class="ed-panel" id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule">
     <div class="admin-top">
-      <h1>Your classes</h1>
-      <button type="button" class="link-btn" id="open-settings">Note &amp; prices</button>
+      <h1>Schedule</h1>
+      <button type="button" class="link-btn" id="open-settings">Note &amp; closed days</button>
     </div>
     <div class="view-toggle month-bar" id="month-bar" role="tablist" aria-label="Which month"></div>
     <div class="publish-card" id="publish-card" hidden></div>
@@ -46,15 +55,72 @@
     <button type="button" class="ed-add" id="add-class">+ Add a class</button>
     <p class="ed-live"><a href="/schedule" target="_blank" rel="noopener">See the live schedule ↗</a></p>
 
-    <div class="admin-top ev-admin-top">
-      <h2 class="admin-h2">Events</h2>
+    <h2 class="admin-h2">Social media image</h2>
+    <div class="admin-card flyer-card">
+      <p class="hint" style="margin:0 0 14px">Make a picture of this month's schedule to post on Instagram or Facebook. It uses what's on this page, even if you haven't saved yet.</p>
+      <div class="flyer-buttons">
+        <button class="btn btn-small" type="button" data-flyer="post">Make Instagram post</button>
+        <button class="btn btn-small btn-ghost" type="button" data-flyer="story">Make Instagram story</button>
+      </div>
+      <p class="form-msg" id="flyer-msg" role="status"></p>
+      <div class="flyer-result" id="flyer-result" hidden>
+        <img id="flyer-img" alt="Preview of the schedule image">
+        <div class="flyer-actions">
+          <button class="btn btn-pink" type="button" id="flyer-share" hidden>Share…</button>
+          <a class="btn" id="flyer-download" download>Download image</a>
+        </div>
+      </div>
+    </div>
+    </section>
+
+    <section class="ed-panel" id="panel-prices" role="tabpanel" aria-labelledby="tab-prices" hidden>
+    <div class="admin-top">
+      <h1>Prices</h1>
+    </div>
+    <p class="admin-sub">Change a number here and it changes everywhere on the website.</p>
+    <h2 class="admin-h2">Monthly packages</h2>
+    <div class="price-list">
+      <label class="price-line"><span>Twice a week<small>per class, per month</small></span><span class="money"><span>$</span><input id="price-twice" type="number" min="0" max="9999" inputmode="numeric"></span></label>
+      <label class="price-line"><span>Once a week<small>per class, per month</small></span><span class="money"><span>$</span><input id="price-once" type="number" min="0" max="9999" inputmode="numeric"></span></label>
+    </div>
+    <h2 class="admin-h2">Other prices</h2>
+    <div class="price-list">
+      <label class="price-line"><span>Drop-in<small>per class</small></span><span class="money"><span>$</span><input id="price-dropin" type="number" min="0" max="9999" inputmode="numeric"></span></label>
+      <label class="price-line"><span>Registration fee<small>new students, one time</small></span><span class="money"><span>$</span><input id="price-registration" type="number" min="0" max="9999" inputmode="numeric"></span></label>
+      <label class="price-line"><span>Intro Experience<small>one on one, one time</small></span><span class="money"><span>$</span><input id="price-intro" type="number" min="0" max="9999" inputmode="numeric"></span></label>
+      <div id="extra-prices"></div>
+    </div>
+    <button type="button" class="ed-add is-quiet" id="add-price">+ Add another price</button>
+    <p class="admin-sub price-tip">For a sale on one class, open the class in Schedule and tap “Sale or longer class”.</p>
+    </section>
+
+    <section class="ed-panel" id="panel-classes" role="tabpanel" aria-labelledby="tab-classes" hidden>
+    <div class="admin-top">
+      <h1>Classes you offer</h1>
+    </div>
+    <p class="admin-sub">The website says “Currently unavailable” for any class that's turned off or isn't on the schedule.</p>
+    <div id="offer-list" class="ed-list"></div>
+    </section>
+
+    <section class="ed-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden>
+    <div class="admin-top">
+      <h1>Events</h1>
       <a class="link-btn" href="/events" target="_blank" rel="noopener">See events page ↗</a>
     </div>
     <p class="admin-sub">Workshops, recitals, drop-ins and parties. Past events disappear from the website by themselves.</p>
     <div id="event-admin-list" class="ed-list"></div>
     <button type="button" class="ed-add" id="add-event">+ Add an event</button>
+    </section>
 
-    <!-- edit one event -->
+    <section class="ed-panel" id="panel-messages" role="tabpanel" aria-labelledby="tab-messages" hidden>
+    <div class="admin-top">
+      <h1>Messages</h1>
+      <button type="button" class="link-btn" id="msg-refresh">Refresh</button>
+    </div>
+    <p class="admin-sub">From the contact form on the website. Each one is also emailed to samspersonalstudio@gmail.com.</p>
+    <div id="msg-list" class="ed-list"></div>
+    </section>
+
     <dialog class="sheet" id="event-sheet" aria-labelledby="event-title-h">
       <form method="dialog" class="sheet-inner" id="event-form">
         <div class="sheet-grab" aria-hidden="true"></div>
@@ -99,7 +165,6 @@
       </form>
     </dialog>
 
-    <!-- edit one class -->
     <dialog class="sheet" id="class-sheet" aria-labelledby="sheet-title">
       <form method="dialog" class="sheet-inner" id="class-form">
         <div class="sheet-grab" aria-hidden="true"></div>
@@ -112,22 +177,33 @@
         <p class="sheet-label" id="lbl-days">Days</p>
         <div class="chips days" id="day-chips" role="group" aria-labelledby="lbl-days"></div>
 
-        <p class="sheet-label"><label for="time-select">Time</label></p>
-        <select id="time-select" class="sheet-select"></select>
+        <p class="sheet-label" id="lbl-time">Time</p>
+        <div class="chips" id="time-chips" role="group" aria-labelledby="lbl-time"></div>
+        <select id="time-select" class="sheet-select" aria-label="Another time" hidden></select>
+
+        <p class="sheet-label" id="lbl-price">Price</p>
+        <div class="chips" id="price-chips" role="radiogroup" aria-labelledby="lbl-price"></div>
+        <div class="other-price" id="other-price" hidden>
+          <span class="money"><span>$</span><input id="pkg-price" type="number" min="0" max="9999" inputmode="numeric" aria-label="Price in dollars"></span>
+          <div class="chips" id="unit-chips"></div>
+        </div>
+
+        <div class="web-preview" aria-live="polite">
+          <p class="web-preview-h" id="preview-h">On the website</p>
+          <div id="class-preview"></div>
+        </div>
 
         <details class="more-opts" id="more-opts">
-          <summary>More options <span class="opt" id="more-sum">length, custom price, sale</span></summary>
-          <p class="sheet-label">Length</p>
-          <div class="chips" id="len-chips"></div>
-          <label class="sheet-label" for="pkg-price">Custom price <span class="opt">(leave empty for the standard price)</span></label>
-          <span class="money"><span>$</span><input id="pkg-price" type="number" min="0" max="9999" inputmode="numeric"><span class="hint" id="std-price"></span></span>
-          <p class="sheet-label">Sale <span class="opt">(optional)</span></p>
+          <summary>Sale or longer class <span class="opt" id="more-sum"></span></summary>
+          <p class="sheet-label">Sale price</p>
           <div class="sale-row">
-            <span class="money"><span>$</span><input id="sale-price" type="number" min="0" max="9999" inputmode="numeric" placeholder="Sale"></span>
-            <input id="sale-label" class="sheet-input" type="text" maxlength="30" placeholder="e.g. Black Friday">
+            <span class="money"><span>$</span><input id="sale-price" type="number" min="0" max="9999" inputmode="numeric" aria-label="Sale price in dollars"></span>
+            <input id="sale-label" class="sheet-input" type="text" maxlength="30" placeholder="Name, e.g. Black Friday" aria-label="Name of the sale">
           </div>
-          <label class="sheet-label" for="sale-until">Sale ends <span class="opt">(optional)</span></label>
+          <label class="sheet-label" for="sale-until">Last day of the sale <span class="opt">(optional)</span></label>
           <input id="sale-until" class="sheet-input" type="date">
+          <p class="sheet-label">Class length</p>
+          <div class="chips" id="len-chips"></div>
         </details>
 
         <p class="sheet-warn" id="sheet-warn" hidden></p>
@@ -141,20 +217,14 @@
       </form>
     </dialog>
 
-    <!-- month, note & prices -->
     <dialog class="sheet" id="settings-sheet" aria-labelledby="settings-title">
       <form method="dialog" class="sheet-inner">
         <div class="sheet-grab" aria-hidden="true"></div>
-        <h2 id="settings-title" tabindex="-1" autofocus>Note &amp; prices</h2>
+        <h2 id="settings-title" tabindex="-1" autofocus>Note &amp; closed days</h2>
         <label class="sheet-label" for="note">Note at the top of the schedule</label>
         <textarea id="note" class="sheet-input" maxlength="300" rows="3" placeholder="New students: $30 one-time registration fee. Text us to save your spot."></textarea>
         <p class="sheet-label" id="closed-label">Closed this month <span class="opt">(optional)</span></p>
         <div class="chips days" id="closed-chips"></div>
-        <div class="price-fields">
-          <label>Twice a week <span class="money"><span>$</span><input id="price-twice" type="number" min="0" max="9999" inputmode="numeric"></span><span class="hint">per class, per month</span></label>
-          <label>Once a week <span class="money"><span>$</span><input id="price-once" type="number" min="0" max="9999" inputmode="numeric"></span><span class="hint">per class, per month</span></label>
-          <label>Registration fee <span class="money"><span>$</span><input id="price-registration" type="number" min="0" max="9999" inputmode="numeric"></span><span class="hint">new students, one time</span></label>
-        </div>
         <p class="sheet-error" id="settings-error" role="alert"></p>
         <div class="sheet-actions">
           <button type="submit" class="sheet-done" id="settings-done" value="done">Done</button>
@@ -162,34 +232,12 @@
       </form>
     </dialog>
 
-    <div class="admin-top ev-admin-top">
-      <h2 class="admin-h2">Messages</h2>
-      <button type="button" class="link-btn" id="msg-refresh">Refresh</button>
-    </div>
-    <p class="admin-sub">From the contact form on the website. Each one is also emailed to samspersonalstudio@gmail.com.</p>
-    <div id="msg-list" class="ed-list"></div>
-
-    <h2 class="admin-h2">Social media image</h2>
-    <div class="admin-card flyer-card">
-      <p class="hint" style="margin:0 0 14px">Make a picture of this month's schedule to post on Instagram or Facebook. It uses what's on this page, even if you haven't saved yet.</p>
-      <div class="flyer-buttons">
-        <button class="btn btn-small" type="button" data-flyer="post">Make Instagram post</button>
-        <button class="btn btn-small btn-ghost" type="button" data-flyer="story">Make Instagram story</button>
-      </div>
-      <p class="form-msg" id="flyer-msg" role="status"></p>
-      <div class="flyer-result" id="flyer-result" hidden>
-        <img id="flyer-img" alt="Preview of the schedule image">
-        <div class="flyer-actions">
-          <button class="btn btn-pink" type="button" id="flyer-share" hidden>Share…</button>
-          <a class="btn" id="flyer-download" download>Download image</a>
-        </div>
-      </div>
-    </div>
-
     <div class="save-bar">
-      <p id="save-msg" role="status">All changes saved.</p>
+      <ul class="change-list" id="change-list" hidden></ul>
+      <p id="save-msg" role="status">The website is up to date.</p>
+      <button class="link-btn" id="see-changes" type="button" aria-expanded="false" aria-controls="change-list" hidden>See them</button>
       <button class="btn btn-small btn-ghost" id="undo" type="button" hidden>Undo</button>
-      <button class="btn btn-pink" id="save" type="button">Save &amp; publish</button>
+      <button class="btn btn-pink" id="save" type="button" disabled>Publish</button>
     </div>
   </section>
 

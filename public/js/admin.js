@@ -79,6 +79,11 @@
   var knownNames = [];
   var editing = null;             // the entry being edited in the sheet (a copy)
   var undoState = null;
+  var PRICE_KEYS = ["twice", "once", "registration", "dropin", "intro"];
+  var extras = [];                // other prices: [{ name, price, unit }]
+  var off = [];                   // class names that can't be booked right now
+  var changes = [];               // plain lines: what isn't on the website yet
+  var usedTimes = [];             // times offered as one-tap buttons
   var undoTimer = null;
   var DAY_KEYS = S.DAYS.map(function (d) { return d.key; });
 
@@ -88,7 +93,7 @@
       // logged back in after the session ran out: keep the unsaved edits
       editorView.hidden = false;
       logoutBtn.hidden = false;
-      setMsg("Logged back in. Press Save & publish to save your changes.", "warn");
+      setMsg("Logged back in. Tap Publish to save your changes.", "warn");
       return;
     }
     loading.hidden = false;
@@ -167,7 +172,14 @@
       if (knownNames.indexOf(c.name) === -1) knownNames.push(c.name);
       var key = c.pkg ? "p:" + c.pkg : c.name + "|" + c.time;
       if (!byKey[key]) {
-        byKey[key] = { id: nextId++, name: c.name, time: c.time, days: [], len: c.len || 60, price: c.price != null ? c.price : "", sale: c.sale || null };
+        byKey[key] = { id: nextId++, name: c.name, time: c.time, days: [], len: c.len || 60, price: c.price != null ? c.price : "", per: c.per || "month", sale: c.sale || null };
+        var e = byKey[key];
+        if (!c.per && S.isDropIn(c.name)) {
+          // older saves: known by its name, with its price often in the "Sale" box
+          e.per = "class";
+          if (e.price === "" && e.sale) { e.price = e.sale.price; e.sale = null; }
+          if (Number(e.price) === Number($("price-dropin").value)) e.price = "";
+        }
         list.push(byKey[key]);
       }
       if (byKey[key].days.indexOf(c.day) === -1) byKey[key].days.push(c.day);
@@ -181,6 +193,7 @@
         var c = { day: d, time: e.time, name: e.name, pkg: "p" + e.id };
         if (e.len && e.len !== 60) c.len = e.len;
         if (e.price !== "" && e.price != null) c.price = Number(e.price);
+        c.per = e.per || "month";
         if (e.sale && e.sale.price !== "" && e.sale.price != null) c.sale = e.sale;
         out.push(c);
       });
@@ -203,15 +216,15 @@
   function upcomingStatus(x) {
     if (!x.entries.length) return { tag: "Draft", text: "Add " + nameOf(x) + "'s classes, then set the dates below." };
     if (!x.early) return { tag: "Draft", text: "Only you can see it. Set the early registration date to announce it on the website." };
-    if (todayYMD < x.early) return { tag: "Ready", text: "Announces on the website " + shortDate(x.early) + " (early registration for current students). Opens to everyone " + shortDate(x.open || x.early) + ". Replaces the current schedule " + shortDate(x.start) + "." };
-    if (todayYMD < (x.open || x.early)) return { tag: "Early reg", text: "Live as \u201ccoming up\u201d: early registration for current students. Opens to everyone " + shortDate(x.open) + ". Replaces the current schedule " + shortDate(x.start) + "." };
-    return { tag: "Open", text: "Live as \u201ccoming up\u201d: registration is open to everyone. Replaces the current schedule " + shortDate(x.start) + "." };
+    if (todayYMD < x.early) return { tag: "Ready", text: "Announces on the website " + shortDate(x.early) + " (early registration for current students). General registration opens " + shortDate(x.open || x.early) + ". Replaces the current schedule " + shortDate(x.start) + "." };
+    if (todayYMD < (x.open || x.early)) return { tag: "Early reg", text: "Live as \u201ccoming up\u201d: early registration for current students. General registration opens " + shortDate(x.open) + ". Replaces the current schedule " + shortDate(x.start) + "." };
+    return { tag: "Open", text: "Live as \u201ccoming up\u201d: general registration is open. Replaces the current schedule " + shortDate(x.start) + "." };
   }
 
   function dateField(label, value, hint, onChange) {
     var input = el("input", { type: "date", class: "sheet-input" });
     input.value = value || "";
-    input.addEventListener("change", function () { onChange(input.value); markDirty(); });
+    input.addEventListener("change", function () { onChange(input.value); markDirty("Changed " + nameOf(scheds[viewIdx]) + " dates"); });
     return el("label", { class: "sched-date" }, [el("span", { class: "sheet-label", text: label }), input, el("span", { class: "hint", text: hint })]);
   }
 
@@ -238,14 +251,14 @@
       if (!x.entries.length && scheds[0].entries.length) {
         var copyBtn = el("button", { type: "button", class: "btn btn-small btn-ghost", text: "Copy " + nameOf(scheds[0]) + "'s classes" });
         copyBtn.addEventListener("click", function () {
-          scheds[0].entries.forEach(function (e) { x.entries.push({ id: nextId++, name: e.name, time: e.time, days: e.days.slice() }); });
-          markDirty();
+          scheds[0].entries.forEach(function (e) { x.entries.push({ id: nextId++, name: e.name, time: e.time, days: e.days.slice(), len: e.len, price: e.price, per: e.per, sale: null }); });
+          markDirty("Copied " + nameOf(scheds[0]) + "'s classes to " + nameOf(x));
         });
         card.appendChild(el("div", { class: "publish-actions" }, [copyBtn]));
       }
       card.appendChild(el("div", { class: "sched-dates" }, [
         dateField("Early registration", x.early, "Current students. The announcement shows from this day.", function (v) { x.early = v; }),
-        dateField("Open to everyone", x.open, "Public registration opens.", function (v) { x.open = v; }),
+        dateField("General registration", x.open, "New students can sign up from this day.", function (v) { x.open = v; }),
         dateField("Schedule starts", x.start, "Replaces " + nameOf(scheds[0]) + " on this day.", function (v) { x.start = v; })
       ]));
     }
@@ -261,13 +274,19 @@
   }
 
   function fillEditor(data) {
+    var latest = (data.schedules || []).filter(function (x) { return x.classes.length; }).pop() || data;
     $("note").value = data.note || "";
     var prices = S.pricesOf(data);
     $("price-twice").value = prices.twice;
     $("price-once").value = prices.once;
     $("price-registration").value = prices.registration;
+    $("price-dropin").value = prices.dropin = S.dropInPrice({ prices: data.prices, classes: latest.classes });
+    $("price-intro").value = prices.intro;
+    extras = prices.extras.map(function (x) { return { name: x.name, price: x.price, unit: x.unit }; });
+    off = (data.off || []).slice();
 
     knownNames = KNOWN_NAMES.slice();
+    off.forEach(function (n) { if (knownNames.indexOf(n) === -1) knownNames.push(n); });
     todayYMD = data.today || S.localDateKey();
     var list = data.schedules && data.schedules.length ? data.schedules
       : [{ key: (data.monthKey || todayYMD.slice(0, 7)), label: data.month, start: "2000-01-01", classes: data.classes || [] }];
@@ -285,8 +304,11 @@
       return { id: nextId++, type: e.type, title: e.title, date: e.date, time: e.time || "", price: e.price != null ? e.price : "", description: e.description || "", image: e.image || "" };
     });
     dirty = false;
+    changes = [];
+    drawExtras();
     render();
-    setMsg("All changes saved.", "");
+    setMsg("The website is up to date.", "");
+    drawChanges();
   }
 
   // ---- overlap check: same day, starts less than an hour apart ----
@@ -349,6 +371,7 @@
         var warns = conflictsFor(e.id, conflicts);
         var text = [el("span", { class: "ed-name", text: e.name }),
           el("span", { class: "ed-when", text: daysText(e.days) + " · " + S.formatTime(e.time) + extrasText(e) })];
+        if (isOff(e.name)) text.push(el("span", { class: "off-tag", text: "Currently unavailable" }));
         if (warns.length) text.push(el("span", { class: "ed-warn", text: warns[0] + (warns.length > 1 ? " (+" + (warns.length - 1) + " more)" : "") }));
         var item = el("button", { type: "button", class: "ed-item" + (warns.length ? " has-conflict" : ""), "data-cat": cat.key }, [
           el("span", { class: "ed-bar" }),
@@ -372,6 +395,7 @@
     }
     renderMonthBar();
     renderEvents();
+    drawOffers();
     return conflicts;
   }
   var refresh = render;
@@ -397,19 +421,26 @@
 
   function drawSheet() {
     nameChips.textContent = "";
-    knownNames.forEach(function (n) {
-      var b = chip(n, editing.name === n, S.categoryOf(n));
+    // Once a class is picked, show only that one, so the rest fits on the screen.
+    var picked = editing.name && !editing.picking;
+    (picked ? [editing.name] : knownNames.concat([OTHER])).forEach(function (n) {
+      var b = chip(n === OTHER ? "Other…" : n, editing.name === n, n === OTHER ? "" : S.categoryOf(n));
       b.setAttribute("role", "radio");
       b.setAttribute("aria-checked", String(editing.name === n));
-      b.addEventListener("click", function () { editing.name = n; drawSheet(); });
+      b.addEventListener("click", function () {
+        editing.name = n; editing.picking = false;
+        if (editing.kind !== "other") editing.kind = S.isDropIn(n) ? "class" : "month";
+        drawSheet();
+        if (n === OTHER) customName.focus();
+      });
       nameChips.appendChild(b);
     });
-    var other = chip("Other…", editing.name === OTHER);
-    other.setAttribute("role", "radio");
-    other.setAttribute("aria-checked", String(editing.name === OTHER));
-    other.addEventListener("click", function () { editing.name = OTHER; drawSheet(); customName.focus(); });
-    nameChips.appendChild(other);
-    customName.hidden = editing.name !== OTHER;
+    if (picked) {
+      var change = el("button", { type: "button", class: "link-btn chip-link", text: "Change" });
+      change.addEventListener("click", function () { editing.picking = true; drawSheet(); });
+      nameChips.appendChild(change);
+    }
+    customName.hidden = editing.name !== OTHER || !!editing.picking;
 
     dayChips.textContent = "";
     S.DAYS.forEach(function (d) {
@@ -420,10 +451,11 @@
         var i = editing.days.indexOf(d.key);
         if (i === -1) editing.days.push(d.key); else editing.days.splice(i, 1);
         drawSheet();
-        drawMore();
       });
       dayChips.appendChild(b);
     });
+    drawTimes();
+    drawMore();
     updateSheetWarn();
   }
 
@@ -431,8 +463,9 @@
     var name = draftName();
     var time = timeSelect.value;
     sheetWarn.hidden = true;
+    drawPreview();
     if (!name || !time || !editing.days.length) return;
-    var draft = { id: "draft", name: name, time: time, days: editing.days };
+    var draft = { id: "draft", name: name, time: time, days: editing.days, len: editing.len || 60 };
     var others = entries.filter(function (e) { return e.id !== editing.id; });
     var msgs = conflictsFor("draft", findConflicts(others.concat([draft])));
     if (msgs.length) {
@@ -446,30 +479,180 @@
     var bits = [];
     var len = S.lengthText(e.len);
     if (len) bits.push(len);
-    if (e.price !== "" && e.price != null) bits.push("$" + e.price);
+    if (e.price !== "" && e.price != null) bits.push("$" + e.price + (e.per === "class" ? " per class" : "/mo"));
+    else if (e.per === "class") bits.push("Drop-in");
     if (e.sale) bits.push("Sale $" + e.sale.price + (e.sale.label ? " (" + e.sale.label + ")" : ""));
     return bits.length ? " · " + bits.join(" · ") : "";
   }
 
-  // "More options" inside the class panel
-  function drawMore() {
-    var holder = $("len-chips");
+  // Times the studio already uses are one tap; any other time is in the list.
+  function drawTimes() {
+    var holder = $("time-chips");
     holder.textContent = "";
+    usedTimes.forEach(function (t) {
+      var b = chip(S.formatTime(t), !editing.otherTime && timeSelect.value === t);
+      b.addEventListener("click", function () { editing.otherTime = false; timeSelect.value = t; drawTimes(); updateSheetWarn(); });
+      holder.appendChild(b);
+    });
+    var other = chip("Another time", !!editing.otherTime);
+    other.addEventListener("click", function () { editing.otherTime = true; drawTimes(); timeSelect.focus(); });
+    holder.appendChild(other);
+    timeSelect.hidden = !editing.otherTime;
+  }
+
+  // The price and sale parts of the class panel
+  function currentPrices() {
+    var p = {};
+    PRICE_KEYS.forEach(function (k) { var v = $("price-" + k).value.trim(); if (/^\d{1,4}$/.test(v)) p[k] = Number(v); });
+    return S.pricesOf({ prices: p });
+  }
+  function drawMore() {
+    var prices = currentPrices();
+    var holder = $("price-chips");
+    holder.textContent = "";
+    var twice = editing.days.length !== 1;
+    [["month", "$" + (twice ? prices.twice : prices.once) + " a month"], ["class", "Drop-in, $" + prices.dropin + " a class"], ["other", "Different price"]].forEach(function (o) {
+      var b = chip(o[1], editing.kind === o[0]);
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(editing.kind === o[0]));
+      b.addEventListener("click", function () { editing.kind = o[0]; drawMore(); updateSheetWarn(); if (o[0] === "other") $("pkg-price").focus(); });
+      holder.appendChild(b);
+    });
+    $("other-price").hidden = editing.kind !== "other";
+    var units = $("unit-chips");
+    units.textContent = "";
+    [["month", "a month"], ["class", "a class"]].forEach(function (o) {
+      var b = chip(o[1], editing.per === o[0]);
+      b.addEventListener("click", function () { editing.per = o[0]; drawMore(); updateSheetWarn(); });
+      units.appendChild(b);
+    });
+    var lens = $("len-chips");
+    lens.textContent = "";
     [[60, "1 hr"], [90, "1.5 hrs"], [120, "2 hrs"]].forEach(function (o) {
       var b = chip(o[1], (editing.len || 60) === o[0]);
       b.addEventListener("click", function () { editing.len = o[0]; drawMore(); updateSheetWarn(); });
-      holder.appendChild(b);
+      lens.appendChild(b);
     });
-    var prices = S.pricesOf({ prices: { twice: $("price-twice").value, once: $("price-once").value } });
-    var std = editing.days.length >= 2 ? prices.twice : prices.once;
-    $("std-price").textContent = S.isDropIn(draftName()) ? "Standard: $" + S.DROPIN_PRICE + " per class" : "Standard: $" + std + "/month (" + (editing.days.length >= 2 ? "2+ days" : "1 day") + ")";
     var sum = [];
-    if ((editing.len || 60) !== 60) sum.push(S.lengthText(editing.len));
-    if ($("pkg-price").value) sum.push("$" + $("pkg-price").value);
     if ($("sale-price").value) sum.push("sale $" + $("sale-price").value);
-    $("more-sum").textContent = sum.length ? sum.join(" · ") : "length, custom price, sale";
+    if ((editing.len || 60) !== 60) sum.push(S.lengthText(editing.len));
+    $("more-sum").textContent = sum.join(", ");
   }
-  ["pkg-price", "sale-price"].forEach(function (id) { $(id).addEventListener("input", drawMore); });
+  ["pkg-price", "sale-price", "sale-label", "sale-until"].forEach(function (id) {
+    $(id).addEventListener("input", function () { drawMore(); drawPreview(); });
+  });
+
+  // What the panel's fields add up to, as one class entry
+  function draftEntry() {
+    var pp = $("pkg-price").value.trim(), sp = $("sale-price").value.trim();
+    var sale = sp ? { price: Number(sp) } : null;
+    if (sale && $("sale-label").value.trim()) sale.label = $("sale-label").value.trim();
+    if (sale && $("sale-until").value) sale.until = $("sale-until").value;
+    return { id: editing.id, name: draftName(), time: timeSelect.value, days: editing.days.slice(), len: editing.len || 60,
+      price: editing.kind === "other" && pp !== "" ? Number(pp) : "", per: editing.kind === "other" ? editing.per : editing.kind, sale: sale };
+  }
+
+  // The class exactly as visitors will read it on the schedule
+  function drawPreview() {
+    var box = $("class-preview"), e = draftEntry();
+    box.textContent = "";
+    $("preview-h").textContent = viewIdx === 0 ? "On the website" : "On the website in " + nameOf(scheds[viewIdx]);
+    var need = [!e.name && "a class", !e.days.length && "the days", !e.time && "a time",
+      editing.kind === "other" && e.price === "" && "a price"].filter(Boolean);
+    if (need.length) {
+      box.appendChild(el("p", { class: "hint", text: "Still needed: " + need.join(", ") + "." }));
+      return;
+    }
+    var p = S.packagesOf(toClasses([Object.assign({}, e, { id: 0 })]), { prices: currentPrices() }).list[0];
+    var closed = isOff(e.name);
+    box.appendChild(el("div", { class: "preview-row", "data-cat": S.categoryOf(e.name) }, [
+      el("time", { text: S.formatTime(e.time) }),
+      el("span", null, [el("strong", { text: e.name }),
+        closed ? el("span", { class: "off-tag", text: "Currently unavailable" })
+          : el("span", { text: daysText(e.days) + " · " + S.priceText(p) })])
+    ]));
+    if (closed) box.appendChild(el("p", { class: "hint", text: "This class is turned off. Turn it on in Classes." }));
+  }
+
+  // ---- other prices ----
+  function drawExtras() {
+    var holder = $("extra-prices");
+    holder.textContent = "";
+    extras.forEach(function (x, i) {
+      var name = el("input", { type: "text", maxlength: "40", placeholder: "Name, e.g. Private class", "aria-label": "Name of this price" });
+      var price = el("input", { type: "number", min: "0", max: "9999", inputmode: "numeric", "aria-label": "Price in dollars" });
+      var unit = el("select", { "aria-label": "What the price is for" }, ["once", "class", "month"].map(function (u) { return el("option", { value: u, text: S.UNIT_TEXT[u] }); }));
+      var del = el("button", { type: "button", class: "msg-del", text: "Remove" });
+      name.value = x.name; price.value = x.price; unit.value = x.unit;
+      name.addEventListener("input", function () { x.name = name.value; markDirty("Changed prices"); });
+      price.addEventListener("input", function () { x.price = price.value.trim(); price.classList.remove("has-error"); markDirty("Changed prices"); });
+      unit.addEventListener("change", function () { x.unit = unit.value; markDirty("Changed prices"); });
+      del.addEventListener("click", function () { extras.splice(i, 1); drawExtras(); markDirty("Changed prices"); });
+      holder.appendChild(el("div", { class: "extra-price" }, [name, el("div", { class: "extra-row" }, [el("span", { class: "money" }, [el("span", { text: "$" }), price]), unit, del])]));
+    });
+  }
+  $("add-price").addEventListener("click", function () {
+    extras.push({ name: "", price: "", unit: "once" });
+    drawExtras();
+    $("extra-prices").lastChild.querySelector("input").focus();
+  });
+  PRICE_KEYS.forEach(function (k) { $("price-" + k).addEventListener("input", function () { this.classList.remove("has-error"); markDirty("Changed prices"); }); });
+
+  // ---- classes you offer: on / off ----
+  function isOff(name) { return S.isOff({ off: off }, name); }
+  function drawOffers() {
+    var holder = $("offer-list");
+    var had = document.activeElement && document.activeElement.getAttribute("data-offer");
+    holder.textContent = "";
+    // Same rule as the Classes page: the coming schedule once it's out, else this month's.
+    var next = scheds[1], newest = next && next.entries.length && next.early && todayYMD >= next.early ? 1 : 0;
+    var offered = scheds[newest].entries.map(function (e) { return S.nameKey(e.name); });
+    S.CATEGORIES.forEach(function (cat) {
+      var mine = knownNames.filter(function (n) { return S.categoryOf(n) === cat.key; });
+      if (!mine.length) return;
+      var group = el("div", { class: "ed-group" });
+      mine.forEach(function (n) {
+        var on = !isOff(n), listed = offered.indexOf(S.nameKey(n)) !== -1;
+        var row = el("button", { type: "button", class: "ed-item offer", "data-cat": cat.key, "data-offer": n }, [
+          el("span", { class: "ed-bar" }),
+          el("span", { class: "ed-text" }, [el("span", { class: "ed-name", text: n }),
+            el("span", { class: "ed-when", text: !listed ? "Not on the schedule" : on ? "Available" : "Currently unavailable" })]),
+          listed ? el("span", { class: "switch", "aria-hidden": "true" }) : el("span", { class: "offer-add", text: "+ Add" })
+        ]);
+        if (listed) {
+          row.setAttribute("role", "switch");
+          row.setAttribute("aria-checked", String(on));
+        }
+        row.addEventListener("click", function () {
+          if (!listed) {
+            off = off.filter(function (x) { return S.nameKey(x) !== S.nameKey(n); });
+            showTab("schedule"); showSched(newest); openSheet(null, n);
+            return;
+          }
+          if (on) off.push(n); else off = off.filter(function (x) { return S.nameKey(x) !== S.nameKey(n); });
+          markDirty(n + (on ? " turned off" : " turned on"), n + (on ? " turned on" : " turned off"));
+        });
+        group.appendChild(row);
+        if (had === n) setTimeout(function () { row.focus(); }, 0);
+      });
+      holder.appendChild(el("h2", { class: "ed-group-title", "data-cat": cat.key, text: cat.label }));
+      holder.appendChild(group);
+    });
+  }
+
+  // ---- tabs ----
+  function showTab(k) {
+    document.querySelectorAll("#ed-tabs [data-tab]").forEach(function (b) {
+      var on = b.getAttribute("data-tab") === k;
+      b.setAttribute("aria-selected", String(on));
+      $("panel-" + b.getAttribute("data-tab")).hidden = !on;
+    });
+    window.scrollTo(0, 0);
+  }
+  $("ed-tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-tab]");
+    if (b) showTab(b.getAttribute("data-tab"));
+  });
 
   // Closed days for the schedule being viewed (in Note & prices)
   function drawClosed() {
@@ -484,25 +667,26 @@
         x.closed = x.closed || [];
         var i = x.closed.indexOf(d.key);
         if (i === -1) x.closed.push(d.key); else x.closed.splice(i, 1);
-        markDirty();
+        markDirty("Changed closed days in " + nameOf(x));
         drawClosed();
       });
       holder.appendChild(b);
     });
   }
 
-  function openSheet(entry) {
-    editing = entry ? { id: entry.id, name: entry.name, time: entry.time, days: entry.days.slice(), len: entry.len || 60, price: entry.price, sale: entry.sale ? Object.assign({}, entry.sale) : null }
-                    : { id: null, name: "", time: "", days: [], len: 60, price: "", sale: null };
+  function openSheet(entry, name) {
+    editing = entry ? { id: entry.id, name: entry.name, time: entry.time, days: entry.days.slice(), len: entry.len || 60, price: entry.price, per: entry.per || "month", sale: entry.sale ? Object.assign({}, entry.sale) : null }
+                    : { id: null, name: name || "", time: "", days: [], len: 60, price: "", per: S.isDropIn(name) ? "class" : "month", sale: null };
+    editing.kind = editing.price !== "" && editing.price != null ? "other" : editing.per;
     $("pkg-price").value = editing.price != null ? editing.price : "";
     $("sale-price").value = editing.sale ? editing.sale.price : "";
     $("sale-label").value = editing.sale && editing.sale.label || "";
     $("sale-until").value = editing.sale && editing.sale.until || "";
     // closed unless this class already has extras
-    $("more-opts").open = !!(editing.len !== 60 || editing.price !== "" && editing.price != null || editing.sale);
+    $("more-opts").open = !!(editing.len !== 60 || editing.sale);
     if (editing.name && knownNames.indexOf(editing.name) === -1) { customName.value = editing.name; editing.name = OTHER; }
     else customName.value = "";
-    $("sheet-title").textContent = entry ? "Change class" : "New class";
+    $("sheet-title").textContent = (entry ? "Change class in " : "Add a class to ") + nameOf(scheds[viewIdx]);
     $("sheet-delete").hidden = !entry;
     sheetError.textContent = "";
 
@@ -513,8 +697,12 @@
     times.forEach(function (t) { timeSelect.appendChild(el("option", { value: t, text: S.formatTime(t) })); });
     timeSelect.value = editing.time || "";
 
+    usedTimes = [];
+    scheds.forEach(function (x) { x.entries.forEach(function (e) { if (usedTimes.indexOf(e.time) === -1) usedTimes.push(e.time); }); });
+    usedTimes = usedTimes.sort().slice(0, 11);
+    editing.otherTime = !usedTimes.length || !!(editing.time && usedTimes.indexOf(editing.time) === -1);
+
     drawSheet();
-    drawMore();
     sheet.showModal();
     sheet.querySelector(".sheet-inner").scrollTop = 0;
   }
@@ -528,29 +716,28 @@
   });
 
   $("class-form").addEventListener("submit", function (e) {
-    var name = draftName();
-    var time = timeSelect.value;
-    var missing = !name ? "Pick a class." : !editing.days.length ? "Pick at least one day." : !time ? "Pick a time." : "";
-    if (missing) { e.preventDefault(); sheetError.textContent = missing; return; }
+    var saved = draftEntry(), name = saved.name;
     var pp = $("pkg-price").value.trim(), sp = $("sale-price").value.trim();
-    if ((pp && !/^\d{1,4}$/.test(pp)) || (sp && !/^\d{1,4}$/.test(sp))) { e.preventDefault(); sheetError.textContent = "Prices must be whole dollars, like 85."; $("more-opts").open = true; return; }
-    var sale = sp ? { price: Number(sp) } : null;
-    if (sale && $("sale-label").value.trim()) sale.label = $("sale-label").value.trim();
-    if (sale && $("sale-until").value) sale.until = $("sale-until").value;
-    var saved = { id: editing.id || nextId++, name: name, time: time, days: editing.days.slice(), len: editing.len || 60, price: pp === "" ? "" : Number(pp), sale: sale };
+    var bad = function (v) { return v && !/^\d{1,4}$/.test(v); };
+    var missing = !name ? "Pick a class." : !saved.days.length ? "Pick at least one day." : !saved.time ? "Pick a time." :
+      editing.kind === "other" && !pp ? "Type the price." :
+      bad(sp) || editing.kind === "other" && bad(pp) ? "Prices must be whole dollars, like 85." : "";
+    if (missing) { e.preventDefault(); sheetError.textContent = missing; return; }
+    var isNew = !saved.id;
+    if (isNew) saved.id = nextId++;
     var i = entries.findIndex(function (x) { return x.id === saved.id; });
     if (i === -1) entries.push(saved); else entries[i] = saved;
     if (knownNames.indexOf(name) === -1) knownNames.push(name);
-    markDirty();
+    markDirty((isNew ? "Added " : "Changed ") + name + " in " + nameOf(scheds[viewIdx]));
   });
 
   $("sheet-delete").addEventListener("click", function () {
     var i = entries.findIndex(function (x) { return x.id === editing.id; });
     if (i === -1) return;
-    undoState = { entry: entries[i], index: i };
-    entries.splice(i, 1);
+    var removed = entries.splice(i, 1)[0];
     sheet.close();
-    markDirty();
+    markDirty("Removed " + removed.name + " from " + nameOf(scheds[viewIdx]));
+    undoState = { entry: removed, index: i };
     setMsg("Class removed.", "warn");
     undoBtn.hidden = false;
     clearTimeout(undoTimer);
@@ -562,19 +749,17 @@
     else entries.splice(undoState.index, 0, undoState.entry);
     undoState = null;
     undoBtn.hidden = true;
-    markDirty();
+    changes.pop(); // the "Removed ..." line
+    dirty = changes.length > 0;
+    render();
+    showChangeCount();
   });
 
   $("add-class").addEventListener("click", function () { openSheet(null); });
 
   // ---- month & prices sheet ----
-  $("open-settings").addEventListener("click", function () { $("settings-error").textContent = ""; drawClosed(); settingsSheet.showModal(); });
-  settingsSheet.addEventListener("input", markDirty);
-  settingsSheet.querySelector("form").addEventListener("submit", function (e) {
-    var bad = ["twice", "once", "registration"].some(function (k) { var v = $("price-" + k).value.trim(); return v !== "" && !/^\d{1,4}$/.test(v); });
-    if (bad) { e.preventDefault(); $("settings-error").textContent = "Prices must be whole dollars, like 100."; }
-    render();
-  });
+  $("open-settings").addEventListener("click", function () { drawClosed(); settingsSheet.showModal(); });
+  $("note").addEventListener("input", function () { markDirty("Changed the note on the schedule"); });
 
   // ---------- events ----------
   var events = [];
@@ -698,7 +883,7 @@
         if (!res.ok) throw new Error(res.body.error || "Couldn't upload the flyer.");
         editingEvent.image = res.body.url;
         showFlyer(res.body.url);
-        status.textContent = "Flyer added. Tap Done, then Save & publish.";
+        status.textContent = "Flyer added. Tap Done, then Publish.";
       })
       .catch(function (err) { status.textContent = err.message || "Couldn't upload the flyer. Try again."; })
       .then(function () { uploading = false; });
@@ -733,7 +918,7 @@
       image: editingEvent.image || "" };
     var i = events.findIndex(function (x) { return x.id === saved.id; });
     if (i === -1) events.push(saved); else events[i] = saved;
-    markDirty();
+    markDirty((i === -1 ? "Added " : "Changed ") + title);
   });
 
   $("event-delete").addEventListener("click", function () {
@@ -741,7 +926,7 @@
     if (i === -1) return;
     var removed = events.splice(i, 1)[0];
     eventSheet.close();
-    markDirty();
+    markDirty("Removed " + removed.title);
     setMsg("Event removed.", "warn");
     undoState = { restore: function () { events.splice(i, 0, removed); } };
     undoBtn.hidden = false;
@@ -749,36 +934,67 @@
     undoTimer = setTimeout(function () { undoBtn.hidden = true; undoState = null; }, 10000);
   });
 
-  function markDirty() {
-    dirty = true;
-    setMsg("You have unsaved changes.", "warn");
+  // Every edit adds a plain line to the "not on the website yet" list.
+  // `undoes` is the line this edit cancels out (turning a class back on).
+  function markDirty(what, undoes) {
+    if (undoes && changes.indexOf(undoes) !== -1) changes.splice(changes.indexOf(undoes), 1);
+    else if (changes.indexOf(what) === -1) changes.push(what);
+    dirty = changes.length > 0;
+    undoBtn.hidden = true;
+    undoState = null;
     render();
+    showChangeCount();
   }
+  function showChangeCount() {
+    if (dirty) setMsg(changes.length === 1 ? "1 change isn't on the website yet." : changes.length + " changes aren't on the website yet.", "warn");
+    else setMsg("The website is up to date.", "");
+    drawChanges();
+  }
+  var changeList = $("change-list"), seeChanges = $("see-changes");
+  function drawChanges() {
+    saveBtn.disabled = !dirty;
+    seeChanges.hidden = !dirty;
+    if (!dirty) toggleChanges(false);
+    changeList.textContent = "";
+    changes.forEach(function (c) { changeList.appendChild(el("li", { text: c })); });
+  }
+  function toggleChanges(open) {
+    changeList.hidden = !open;
+    seeChanges.setAttribute("aria-expanded", String(open));
+    seeChanges.textContent = open ? "Hide" : "See them";
+  }
+  seeChanges.addEventListener("click", function () { toggleChanges(changeList.hidden); });
 
   function setMsg(text, kind) {
     saveMsg.textContent = text;
     saveMsg.className = kind || "";
   }
 
-  // Show a problem field (only prices can be invalid now).
-  function reveal(node) {
-    if (node.closest("#settings-sheet")) { settingsSheet.showModal(); node.focus(); }
-  }
+  // Show a price that needs fixing.
+  function reveal(node) { showTab("prices"); node.focus(); }
 
   function collect() {
-    var classes = [];
-    entries.forEach(function (e) {
-      e.days.forEach(function (d) { classes.push({ day: d, time: e.time, name: e.name }); });
-    });
     var problem = null;
     var prices = {};
-    ["twice", "once", "registration"].forEach(function (k) {
+    PRICE_KEYS.forEach(function (k) {
       var input = $("price-" + k);
       var v = input.value.trim();
       input.classList.remove("has-error");
       if (v === "") return;
       if (!/^\d{1,4}$/.test(v)) { input.classList.add("has-error"); problem = problem || input; return; }
       prices[k] = Number(v);
+    });
+    // A row left completely empty is ignored.
+    var rows = $("extra-prices").children;
+    prices.extras = [];
+    extras.forEach(function (x, i) {
+      var name = x.name.trim(), price = String(x.price).trim();
+      if (!name && !price) return;
+      var inputs = rows[i].querySelectorAll("input");
+      inputs[0].classList.toggle("has-error", !name);
+      inputs[1].classList.toggle("has-error", !/^\d{1,4}$/.test(price));
+      if (!name || !/^\d{1,4}$/.test(price)) { problem = problem || (name ? inputs[1] : inputs[0]); return; }
+      prices.extras.push({ name: name, price: Number(price), unit: x.unit });
     });
     var evs = events.map(function (e) {
       var o = { type: e.type, title: e.title, date: e.date };
@@ -796,15 +1012,15 @@
       if (x.closed && x.closed.length) o.closed = x.closed;
       return o;
     });
-    return { problem: problem, data: { note: $("note").value, prices: prices, events: evs, schedules: out },
+    return { problem: problem, data: { note: $("note").value, prices: prices, off: off, events: evs, schedules: out },
       // what the social media image uses: the schedule being viewed
-      view: { month: scheds[viewIdx].label, classes: toClasses(entries), prices: prices, closed: scheds[viewIdx].closed || [] } };
+      view: { month: scheds[viewIdx].label, classes: toClasses(entries.filter(function (e) { return !isOff(e.name); })), prices: prices, closed: scheds[viewIdx].closed || [] } };
   }
 
   saveBtn.addEventListener("click", function () {
     var result = collect();
     if (result.problem) {
-      setMsg("Prices must be whole dollars. Check Note & prices.", "error");
+      setMsg("Each price needs a name and a whole dollar amount.", "error");
       reveal(result.problem);
       return;
     }
@@ -826,11 +1042,20 @@
         if (res.status === 401) { showLogin(); throw new Error(res.body.error); }
         if (!res.ok) throw new Error(res.body.error || "Couldn't save.");
         fillEditor(res.body);
-        setMsg("Saved! The website is updated.", "ok");
+        setMsg(publishedText(), "ok");
       })
       .catch(function (err) { setMsg(err.message || "Couldn't save. Check your connection.", "error"); })
-      .then(function () { saveBtn.disabled = false; });
+      .then(function () { saveBtn.disabled = !dirty; });
   });
+  // Next month's schedule can be saved long before visitors see it. Say so.
+  function publishedText() {
+    var x = scheds[viewIdx];
+    if (viewIdx === 0) return "Published. It's on the website now.";
+    var tag = upcomingStatus(x).tag;
+    if (tag === "Draft") return "Saved. " + nameOf(x) + " stays private until you set an early registration date.";
+    if (tag === "Ready") return "Saved. Visitors see " + nameOf(x) + " from " + shortDate(x.early) + ".";
+    return "Published. It's on the website now.";
+  }
 
   // ---------- social media image ----------
   var flyerMsg = $("flyer-msg");
@@ -845,7 +1070,7 @@
     btn.addEventListener("click", function () {
       var result = collect();
       if (result.problem) {
-        flyerMsg.textContent = "Prices must be whole dollars. Check Note & prices.";
+        flyerMsg.textContent = "Each price needs a name and a whole dollar amount.";
         reveal(result.problem);
         return;
       }

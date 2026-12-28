@@ -1,13 +1,15 @@
 // Classes page: a class that isn't on the newest schedule says "Currently
 // unavailable". It switches back by itself when Sam adds the class again.
+// Sam can also turn a class off on the edit page while it stays on the schedule.
 (function () {
   "use strict";
   var S = window.SPS;
-  function key(name) { return String(name || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  var key = S.nameKey;
 
   S.loadSchedule().then(function (data) {
-    var names = S.newestClasses(data).map(function (c) { return c.name; });
-    if (!names.length) return;
+    var all = S.newestClasses(data).map(function (c) { return c.name; });
+    var names = all.filter(function (n) { return !S.isOff(data, n); });
+    if (!all.length) return;
     var offered = names.map(key);
     document.querySelectorAll(".class-card").forEach(function (card) {
       if (card.closest("#training")) return; // by appointment, never on the schedule
