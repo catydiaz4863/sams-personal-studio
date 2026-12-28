@@ -98,18 +98,30 @@
   }
 
   // ---- prices (Sam edits these on the edit page) ----
-  var DEFAULT_PRICES = { twice: 100, once: 70, registration: 30 };
+  var DEFAULT_PRICES = { twice: 100, once: 70, registration: 30, intro: 30 };
   function pricesOf(data) {
     var p = (data && data.prices) || {};
     return {
       twice: p.twice != null ? p.twice : DEFAULT_PRICES.twice,
       once: p.once != null ? p.once : DEFAULT_PRICES.once,
-      registration: p.registration != null ? p.registration : DEFAULT_PRICES.registration
+      registration: p.registration != null ? p.registration : DEFAULT_PRICES.registration,
+      intro: p.intro != null ? p.intro : DEFAULT_PRICES.intro
     };
   }
-  // Fill every <span data-price="twice|once|registration"> on the page.
+  // The newest schedule people can see: the coming one once it's out, else this month's.
+  function newestClasses(data) {
+    return (data && ((data.next && data.next.classes) || data.classes)) || [];
+  }
+  // What a drop-in costs on the newest schedule (Sam sets it on the class itself).
+  function dropInPrice(data) {
+    var p = packagesOf(newestClasses(data), data).list.filter(function (x) { return x.dropIn; })[0];
+    if (!p) return DROPIN_PRICE;
+    return p.onSale ? p.sale.price : p.monthly;
+  }
+  // Fill every <span data-price="twice|once|registration|intro|dropin"> on the page.
   function applyPrices(data) {
     var prices = pricesOf(data);
+    prices.dropin = dropInPrice(data);
     document.querySelectorAll("[data-price]").forEach(function (node) {
       var v = prices[node.getAttribute("data-price")];
       if (v != null) node.textContent = "$" + v;
@@ -181,6 +193,9 @@
   function saleActive(sale) {
     return !!(sale && (!sale.until || sale.until >= localDateKey()));
   }
+  // Drop-ins are paid per class, not per month.
+  var DROPIN_PRICE = 20;
+  function isDropIn(name) { return /drop.?in/i.test(name || ""); }
   function packagesOf(classes, data) {
     var prices = pricesOf(data);
     var order = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -194,6 +209,12 @@
       if (map[key].days.indexOf(c.day) === -1) map[key].days.push(c.day);
     });
     list.forEach(function (p) {
+      p.dropIn = isDropIn(p.name);
+      if (p.dropIn && p.price == null) {
+        // The price may have been typed in the "Sale" box: it's the normal price, not a sale.
+        p.price = p.sale ? p.sale.price : DROPIN_PRICE;
+        p.sale = null;
+      }
       p.days.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
       p.standard = p.days.length >= 2 ? prices.twice : prices.once;
       p.monthly = p.price != null ? p.price : p.standard;
@@ -206,6 +227,9 @@
 
   window.SPS = {
     packagesOf: packagesOf,
+    newestClasses: newestClasses,
+    isDropIn: isDropIn,
+    DROPIN_PRICE: DROPIN_PRICE,
     lengthText: lengthText,
     saleActive: saleActive,
     addMinutes: addMinutes,

@@ -243,7 +243,7 @@
               var p = pk.byClass(c), extra = [];
               if (p.len !== 60) extra.push("(" + S.formatTime(p.time).replace(/ [AP]M/, "") + "–" + S.formatTime(p.end).replace(/ [AP]M/, "") + ")");
               if (p.onSale) extra.push("$" + p.sale.price + " sale");
-              else if (p.price != null) extra.push("$" + p.price);
+              else if (p.price != null) extra.push("$" + p.price + (p.dropIn ? " per class" : ""));
               var label = c.name + (extra.length ? " " + extra.join(" ") : "");
               var fit = fitText(ctx, label, "800", BODY, story ? 30 : 26, 13, box, cellH - 18, 4);
               ctx.fillStyle = C.ink;

@@ -18,7 +18,7 @@
     "Intro to Pole", "Pole Level 1 & 2", "Pole Level 3 & 4",
     "Intro to Spin", "Spin Pole 1 & 2", "Spin Pole 3 & 4",
     "Intro to Exotic", "Heel Flow", "Polesque", "Chair & Floor",
-    "Belly Dance", "Acro-Stretch"
+    "Belly Dance", "Acro-Stretch", "Drop-In Class"
   ];
 
   fetch("/api/session", { cache: "no-store" })
@@ -462,7 +462,7 @@
     });
     var prices = S.pricesOf({ prices: { twice: $("price-twice").value, once: $("price-once").value } });
     var std = editing.days.length >= 2 ? prices.twice : prices.once;
-    $("std-price").textContent = "Standard: $" + std + "/month (" + (editing.days.length >= 2 ? "2+ days" : "1 day") + ")";
+    $("std-price").textContent = S.isDropIn(draftName()) ? "Standard: $" + S.DROPIN_PRICE + " per class" : "Standard: $" + std + "/month (" + (editing.days.length >= 2 ? "2+ days" : "1 day") + ")";
     var sum = [];
     if ((editing.len || 60) !== 60) sum.push(S.lengthText(editing.len));
     if ($("pkg-price").value) sum.push("$" + $("pkg-price").value);

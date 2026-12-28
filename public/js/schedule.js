@@ -111,9 +111,11 @@
     });
     var closedDays = data.closed || [];
     function dayNames(keys) { return joinDays(keys.map(function (k) { return S.DAYS.filter(function (d) { return d.key === k; })[0].short; })); }
-    // "$100/mo" or "$85/mo · 1.5 hrs" or "$50/mo (was $100) · Black Friday"
+    // "$100/mo" or "$85/mo · 1.5 hrs" or "$50/mo (was $100) · Black Friday";
+    // drop-ins are "$20 per class"
     function priceText(p) {
-      var t = p.onSale ? "$" + p.sale.price + "/mo (was $" + p.monthly + ")" : "$" + p.monthly + "/mo";
+      var unit = p.dropIn ? " per class" : "/mo";
+      var t = p.onSale ? "$" + p.sale.price + unit + " (was $" + p.monthly + ")" : "$" + p.monthly + unit;
       var len = S.lengthText(p.len);
       if (len) t += " · " + len;
       if (p.onSale && p.sale.label) t += " · " + p.sale.label;
@@ -129,7 +131,7 @@
     if (!document.getElementById("pkg-explain")) {
       var explain = el("p", { class: "pkg-explain", id: "pkg-explain" }, [
         el("strong", { text: "Each class is a monthly package. " }),
-        document.createTextNode("You sign up for all of its days, like Mon & Wed.")
+        document.createTextNode("You sign up for all of its days, like Mon & Wed." + (pk.list.some(function (p) { return p.dropIn; }) ? " Drop-ins are paid per class." : ""))
       ]);
       filtersEl.parentNode.insertBefore(explain, filtersEl);
     }
