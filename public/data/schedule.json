@@ -1,5 +1,5 @@
 {
-  "month": "November 2026",
+  "month": "January 2027",
   "note": "New students: $30 one-time registration fee. Text us to save your spot.",
   "classes": [
     {
@@ -28,34 +28,54 @@
       "name": "Spin Pole 1 & 2"
     },
     {
-      "day": "tue",
-      "time": "17:30",
-      "name": "Pole Level 1 & 2"
-    },
-    {
       "day": "wed",
       "time": "17:30",
       "name": "Spin Pole 1 & 2"
     },
     {
+      "day": "mon",
+      "time": "18:30",
+      "name": "Pole Level 3 & 4"
+    },
+    {
+      "day": "wed",
+      "time": "18:30",
+      "name": "Pole Level 3 & 4"
+    },
+    {
+      "day": "mon",
+      "time": "19:30",
+      "name": "Intro to Spin"
+    },
+    {
+      "day": "wed",
+      "time": "19:30",
+      "name": "Intro to Spin"
+    },
+    {
+      "day": "mon",
+      "time": "20:30",
+      "name": "Intro to Pole"
+    },
+    {
+      "day": "wed",
+      "time": "20:30",
+      "name": "Intro to Pole"
+    },
+    {
+      "day": "tue",
+      "time": "17:30",
+      "name": "Pole Level 1 & 2"
+    },
+    {
       "day": "thu",
       "time": "17:30",
       "name": "Pole Level 1 & 2"
     },
     {
-      "day": "mon",
-      "time": "18:30",
-      "name": "Pole Level 3 & 4"
-    },
-    {
       "day": "tue",
       "time": "18:30",
       "name": "Spin Pole 3 & 4"
-    },
-    {
-      "day": "wed",
-      "time": "18:30",
-      "name": "Pole Level 3 & 4"
     },
     {
       "day": "thu",
@@ -63,19 +83,9 @@
       "name": "Spin Pole 3 & 4"
     },
     {
-      "day": "mon",
-      "time": "19:30",
-      "name": "Intro to Exotic"
-    },
-    {
       "day": "tue",
       "time": "19:30",
       "name": "Belly Dance"
-    },
-    {
-      "day": "wed",
-      "time": "19:30",
-      "name": "Intro to Exotic"
     },
     {
       "day": "thu",
@@ -83,24 +93,29 @@
       "name": "Belly Dance"
     },
     {
-      "day": "mon",
-      "time": "20:30",
-      "name": "Intro to Spin"
-    },
-    {
       "day": "tue",
       "time": "20:30",
-      "name": "Intro to Pole"
-    },
-    {
-      "day": "wed",
-      "time": "20:30",
-      "name": "Intro to Spin"
+      "name": "Acro-Stretch"
     },
     {
       "day": "thu",
       "time": "20:30",
-      "name": "Intro to Pole"
+      "name": "Acro-Stretch"
+    },
+    {
+      "day": "sat",
+      "time": "10:00",
+      "name": "Drop-In Class"
+    },
+    {
+      "day": "sat",
+      "time": "11:00",
+      "name": "Heel Flow"
+    },
+    {
+      "day": "sat",
+      "time": "12:00",
+      "name": "Polesque"
     }
   ],
   "updatedAt": "2026-11-01T00:00:00Z",

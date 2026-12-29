@@ -48,6 +48,13 @@ Pages are served at short addresses: `/schedule`, `/classes`, `/events`, `/about
   package: `len` (minutes), `price` (custom monthly price), `sale`
   ({ price, label, until }). Standard price: 2+ days = twice-a-week price,
   1 day = once-a-week price. A schedule can list `closed` days.
+  `per: "class"` means it is paid per class (drop-ins, `prices.dropin`).
+- `/admin` has tabs: Schedule, Prices, Classes, Events, Messages. Edits wait in the
+  bar at the bottom until Sam taps Publish; "See them" lists what will change.
+- Prices: `twice`, `once`, `registration`, `dropin`, `intro`, plus `extras`
+  ([{ name, price, unit }]) for anything else Sam adds. All show on the site by themselves.
+- A class says "Currently unavailable" when it isn't on the newest schedule or when
+  Sam turns it off in the Classes tab (`off`, a list of class names).
 - Every save keeps the previous version under the KV key `schedule:previous`.
 - `public/data/schedule.json` is the starter schedule, used until the first save.
 

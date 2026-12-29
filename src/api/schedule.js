@@ -5,7 +5,8 @@ const KEY = "schedule";
 const PREVIOUS_KEY = "schedule:previous";
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DEFAULT_PRICES = { twice: 100, once: 70, registration: 30 };
+const DEFAULT_PRICES = { twice: 100, once: 70, registration: 30, intro: 30, dropin: 20 };
+const PRICE_UNITS = ["class", "month", "once"];
 const EVENT_TYPES = ["workshop", "recital", "dropin", "party", "other"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -59,6 +60,7 @@ function shape(raw, owner) {
     closed: current && current.closed ? current.closed : [],
     note: data.note || "",
     prices: data.prices,
+    off: data.off || [],
     events: data.events || [],
     updatedAt: data.updatedAt,
   };
@@ -152,6 +154,7 @@ function validateClasses(list, label) {
       if (!Number.isInteger(n) || n < 0 || n > 9999) return { error: `"${name}" price must be whole dollars.` };
       item.price = n;
     }
+    if (c.per === "class" || c.per === "month") item.per = c.per; // drop-ins are paid per class
     if (c.sale && c.sale.price !== undefined && c.sale.price !== "") {
       const n = Number(c.sale.price);
       if (!Number.isInteger(n) || n < 0 || n > 9999) return { error: `"${name}" sale price must be whole dollars.` };
@@ -198,8 +201,8 @@ function validate(body) {
       item[f] = x[f];
     }
     if (!item.start) return { error: `${label} needs a start date.` };
-    if (item.early && item.open && item.open < item.early) return { error: `${label}: registration for everyone can't be before early registration.` };
-    if (item.open && item.open > item.start) return { error: `${label}: registration should open before the schedule starts.` };
+    if (item.early && item.open && item.open < item.early) return { error: `${label}: general registration can't be before early registration.` };
+    if (item.open && item.open > item.start) return { error: `${label}: general registration should be before the schedule starts.` };
     if (item.early && item.early > item.start) return { error: `${label}: early registration should be before the schedule starts.` };
     schedules.push(item);
   }
@@ -219,6 +222,19 @@ function validate(body) {
     }
     prices[key] = n;
   }
+  // Any other price Sam wants on the website, like an intro offer.
+  const extras = [];
+  for (const x of ((body.prices && Array.isArray(body.prices.extras)) ? body.prices.extras : []).slice(0, 12)) {
+    const name = cleanText(x && x.name, 40);
+    if (!name) continue;
+    const n = Number(x.price);
+    if (x.price === "" || x.price == null || !Number.isInteger(n) || n < 0 || n > 9999) return { error: `"${name}" needs a price in whole dollars.` };
+    extras.push({ name, price: n, unit: PRICE_UNITS.includes(x.unit) ? x.unit : "once" });
+  }
+  if (extras.length) prices.extras = extras;
+
+  // Class names that can't be booked right now.
+  const off = [...new Set((Array.isArray(body.off) ? body.off : []).slice(0, 60).map((n) => cleanText(n, 60)).filter(Boolean))];
 
   // Events (workshops, recitals, drop-ins, parties). Old ones are dropped
   // 60 days after they happen so the list stays small.
@@ -260,6 +276,7 @@ function validate(body) {
     data: {
       note: cleanText(body.note, 300),
       prices,
+      off,
       events,
       schedules,
       updatedAt: new Date().toISOString(),

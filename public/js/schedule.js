@@ -111,15 +111,10 @@
     });
     var closedDays = data.closed || [];
     function dayNames(keys) { return joinDays(keys.map(function (k) { return S.DAYS.filter(function (d) { return d.key === k; })[0].short; })); }
-    // "$100/mo" or "$85/mo · 1.5 hrs" or "$50/mo (was $100) · Black Friday"
-    function priceText(p) {
-      var t = p.onSale ? "$" + p.sale.price + "/mo (was $" + p.monthly + ")" : "$" + p.monthly + "/mo";
-      var len = S.lengthText(p.len);
-      if (len) t += " · " + len;
-      if (p.onSale && p.sale.label) t += " · " + p.sale.label;
-      return t;
-    }
+    var priceText = S.priceText;
+    var OFF_TEXT = "Currently unavailable";
     function pkgMeta(p) {
+      if (S.isOff(data, p.name)) return el("span", { class: "pkg-meta" }, [el("span", { class: "off-tag", text: OFF_TEXT })]);
       var kids = [document.createTextNode(dayNames(p.days) + " · ")];
       if (p.onSale) kids.push(el("span", { class: "sale-tag", text: "Sale" }));
       kids.push(document.createTextNode((p.onSale ? " " : "") + priceText(p)));
@@ -129,7 +124,8 @@
     if (!document.getElementById("pkg-explain")) {
       var explain = el("p", { class: "pkg-explain", id: "pkg-explain" }, [
         el("strong", { text: "Each class is a monthly package. " }),
-        document.createTextNode("You sign up for all of its days, like Mon & Wed.")
+        document.createTextNode("You sign up for all of its days, like Mon & Wed." +
+          (pk.list.some(function (p) { return p.per === "class"; }) ? " Drop-ins are paid per class." : ""))
       ]);
       filtersEl.parentNode.insertBefore(explain, filtersEl);
     }
@@ -270,7 +266,7 @@
             col.appendChild(el("div", { class: "slot-entry" + (hasToday ? " has-today" : "") }, [
               el("strong", { text: dayNames(x.days) }),
               el("span", { text: when + (hasToday ? " · today" : "") }),
-              el("span", { class: "slot-price" + (x.custom || x.onSale ? " is-special" : ""), text: priceText(x) })
+              el("span", { class: "slot-price" + (x.custom || x.onSale ? " is-special" : ""), text: S.isOff(data, x.name) ? OFF_TEXT : priceText(x) })
             ]));
           });
           cols.appendChild(col);
@@ -324,8 +320,9 @@
         var td = el("td", { "data-col": String(ci) });
         var here = classes.filter(function (c) { return c.day === d.key && c.time === t; });
         here.forEach(function (c) {
-          var sub = [el("span", { class: "slot-days", text: c.pkg.days.length > 1 ? dayNames(c.pkg.days) : "Once a week" })];
-          if (c.pkg.custom || c.pkg.onSale) sub.push(el("span", { class: "slot-special", text: priceText(c.pkg) }));
+          var sub = [el("span", { class: "slot-days", text: c.pkg.days.length > 1 ? dayNames(c.pkg.days) : c.pkg.per === "class" ? "Drop-in" : "Once a week" })];
+          if (S.isOff(data, c.name)) sub = [el("span", { class: "off-tag", text: OFF_TEXT })];
+          else if (c.pkg.custom || c.pkg.onSale) sub.push(el("span", { class: "slot-special", text: priceText(c.pkg) }));
           td.appendChild(el("span", { class: "slot", "data-cat": c.cat, "data-item": "" }, [el("span", { class: "slot-name", text: c.name })].concat(sub)));
         });
         tr.appendChild(td);

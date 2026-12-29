@@ -16,7 +16,7 @@
       banner.appendChild(S.el("span", { class: "nb-link", text: "See " + data.next.month.split(" ")[0] + " →" }));
       banner.hidden = false;
     }
-    var classes = data.classes || [];
+    var classes = (data.classes || []).filter(function (c) { return !S.isOff(data, c.name); });
     if (!classes.length) return;
 
     var todayIdx = S.DAYS.findIndex(function (d) { return d.key === S.todayKey(); });
